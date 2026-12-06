@@ -1,0 +1,18 @@
+﻿<Application x:Class="G2.Trainer.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml"
+             DispatcherUnhandledException="OnDispatcherUnhandledException">
+    <Application.Resources>
+        <SolidColorBrush x:Key="WindowBrush" Color="#16181C" />
+        <SolidColorBrush x:Key="PanelBrush" Color="#202329" />
+        <SolidColorBrush x:Key="TitleBrush" Color="#0F1013" />
+        <SolidColorBrush x:Key="LineBrush" Color="#2E323A" />
+        <SolidColorBrush x:Key="TextBrush" Color="#E4E6EA" />
+        <SolidColorBrush x:Key="DimTextBrush" Color="#8C929C" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#4CC38A" />
+        <SolidColorBrush x:Key="AccentDarkBrush" Color="#2E7D57" />
+        <SolidColorBrush x:Key="ErrorBrush" Color="#FF6464" />
+        <SolidColorBrush x:Key="InputBrush" Color="#2A2E35" />
+    </Application.Resources>
+</Application>
