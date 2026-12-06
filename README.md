@@ -2,6 +2,8 @@
 
 A trainer for Grounded 2 with 38 options and numpad hotkeys. It runs as a separate program that reads and writes the game's memory; nothing is installed into the game.
 
+![The trainer window attached to the game, showing all 38 options](docs/screenshot.png)
+
 Built and tested against the Xbox / Game Pass build (`Grounded2-WinGDK-Shipping.exe`, version 0.323.5807.0). It also looks for the Steam executables, but that build is untested.
 
 Use it in your own single-player or hosted games. Most options depend on the host's game state, so they do nothing when you join someone else's game.
