@@ -1,0 +1,8 @@
+[package]
+name = "g2-memory"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+windows-sys.workspace = true

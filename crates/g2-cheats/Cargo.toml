@@ -1,0 +1,18 @@
+[package]
+name = "g2-cheats"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+g2-memory.workspace = true
+g2-unreal.workspace = true
+# world: decodes SceneComponent.K2_GetComponentLocation to find the ComponentToWorld offset (C# used Iced 1.22).
+iced-x86 = { version = "1.22", default-features = false, features = ["std", "decoder"], optional = true }
+
+[features]
+default = ["vitals", "world", "inventory", "combat"]
+vitals = []
+world = ["dep:iced-x86"]
+inventory = []
+combat = []

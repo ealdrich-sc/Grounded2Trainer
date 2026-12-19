@@ -484,3 +484,6 @@ $RECYCLE.BIN/
 # Trainer research output
 dump/
 dist/
+
+# Rust
+target/

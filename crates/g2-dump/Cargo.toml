@@ -1,0 +1,16 @@
+[package]
+name = "g2-dump"
+version.workspace = true
+edition.workspace = true
+
+[features]
+# Build with --no-default-features to leave the cheat implementations out (the catalog and host stay).
+default = ["all-cheats"]
+all-cheats = ["g2-cheats/vitals", "g2-cheats/world", "g2-cheats/inventory", "g2-cheats/combat"]
+
+[dependencies]
+anyhow.workspace = true
+g2-memory.workspace = true
+g2-unreal.workspace = true
+g2-cheats.workspace = true
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "intel"] }

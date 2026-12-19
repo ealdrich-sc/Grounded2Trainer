@@ -1,0 +1,4 @@
+// Exe icon (the first icon group is what Explorer shows).
+// No manifest here: MinGW links its default one (asInvoker, longPathAware), a second one fails to link, and
+// winit makes the process per-monitor DPI aware (V2) at startup.
+1 ICON "app.ico"

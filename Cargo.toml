@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+
+[workspace.dependencies]
+g2-memory = { path = "crates/g2-memory" }
+g2-unreal = { path = "crates/g2-unreal" }
+g2-cheats = { path = "crates/g2-cheats", default-features = false }
+anyhow = "1"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_System_Memory",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_ProcessStatus",
+] }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
