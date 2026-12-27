@@ -1,17 +1,21 @@
 namespace G2.Cheats.World;
 
 /// <summary>Tier 2: clears SurvivalCharacter.bTakeFallDamage on the player; the game's fall-damage check
-/// returns this byte (unless its own unreflected override flag is set).</summary>
+/// returns this byte (unless its own unreflected override flag is set). Shares the flag with the waypoint
+/// arrival through <see cref="FallDamage"/>, which keeps the original and restores it when the last holder lets go.</summary>
 public sealed class NoFallDamage : Cheat
 {
-    private ulong _pawn;
-    private bool _original;
+    private ulong _pawn; // last pawn checked to be a SurvivalCharacter
 
     public override string Id => "no_fall_damage";
 
     public override void Initialize() => Unreal.Offset("SurvivalCharacter", "bTakeFallDamage");
 
-    public override void Reset() => _pawn = 0;
+    public override void Reset()
+    {
+        _pawn = 0;
+        FallDamage.Forget(FallDamage.NoFallDamage);
+    }
 
     public override void Tick()
     {
@@ -21,17 +25,13 @@ public sealed class NoFallDamage : Cheat
         {
             if (!Unreal.IsA(pawn, "SurvivalCharacter")) return;
             _pawn = pawn;
-            _original = Unreal.ReadBool(pawn, "SurvivalCharacter", "bTakeFallDamage");
         }
-        if (Unreal.ReadBool(pawn, "SurvivalCharacter", "bTakeFallDamage"))
-            Unreal.WriteBool(pawn, "SurvivalCharacter", "bTakeFallDamage", false);
+        FallDamage.Hold(Unreal, pawn, FallDamage.NoFallDamage);
     }
 
     public override void Disable()
     {
-        ulong pawn = Unreal.LocalPawn;
-        if (pawn != 0 && pawn == _pawn && _original)
-            Unreal.WriteBool(pawn, "SurvivalCharacter", "bTakeFallDamage", true);
+        FallDamage.Release(Unreal, Unreal.LocalPawn, FallDamage.NoFallDamage);
         _pawn = 0;
     }
 }

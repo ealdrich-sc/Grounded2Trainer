@@ -324,6 +324,40 @@ public sealed class UnrealEngine
         return list;
     }
 
+    /// <summary>Elements of a TArray of unmanaged values; see <see cref="ReadArray{T}(IMemory, ulong, int)"/>.</summary>
+    public T[]? ReadArray<T>(ulong arrayAddress, int maxCount) where T : unmanaged => ReadArray<T>(Memory, arrayAddress, maxCount);
+
+    /// <summary>
+    /// Elements of the TArray whose header (data pointer, int Num, int Max) is at <paramref name="arrayAddress"/>.
+    /// Empty array for Num == 0; null when the header is unreadable or not sane (Num &lt; 0, Num &gt; Max,
+    /// Num &gt; <paramref name="maxCount"/>, bad data pointer) or the elements cannot be read.
+    /// </summary>
+    public static T[]? ReadArray<T>(IMemory memory, ulong arrayAddress, int maxCount) where T : unmanaged
+    {
+        Span<byte> header = stackalloc byte[0x10];
+        if (!IsUserPtr(arrayAddress) || !memory.TryRead(arrayAddress, header)) return null;
+        ulong data = BitConverter.ToUInt64(header);
+        int num = BitConverter.ToInt32(header.Slice(8)), max = BitConverter.ToInt32(header.Slice(12));
+        if (num < 0 || num > max || num > maxCount) return null;
+        if (num == 0) return [];
+        if (!IsUserPtr(data) || (long)num * System.Runtime.CompilerServices.Unsafe.SizeOf<T>() > int.MaxValue) return null;
+        var result = new T[num];
+        return memory.TryRead(data, System.Runtime.InteropServices.MemoryMarshal.AsBytes(result.AsSpan())) ? result : null;
+    }
+
+    /// <summary>
+    /// The live object a TWeakObjectPtr {int ObjectIndex, int SerialNumber} at <paramref name="weakPointerAddress"/> refers to, or 0.
+    /// A null weak pointer has SerialNumber 0. The object table slot is checked through the object's own index
+    /// (<see cref="ObjectArray.Resolve"/>); the item's serial number is not compared because its place in this
+    /// build's FUObjectItem has not been confirmed, so a slot reused by a newer object is not detected here.
+    /// </summary>
+    public ulong ResolveWeak(ulong weakPointerAddress)
+    {
+        if (!IsUserPtr(weakPointerAddress) || !Memory.TryRead<long>(weakPointerAddress, out long raw)) return 0;
+        int index = (int)raw, serial = (int)(raw >> 32);
+        return serial == 0 ? 0 : Objects.Resolve(index);
+    }
+
     // ---------------------------------------------------------------- local player chain
 
     /// <summary>The UGameEngine instance (stable for the life of the process), or 0.</summary>

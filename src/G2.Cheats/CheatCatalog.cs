@@ -15,7 +15,7 @@ public enum CheatKind
 public sealed record CheatDefinition(string Id, string Name, string Hotkey, int Column, CheatKind Kind = CheatKind.Toggle,
     double? DefaultValue = null, double? Step = null, double Min = 0, double Max = 999_999_999, string? Note = null);
 
-/// <summary>The trainer's 38 options, in display order.</summary>
+/// <summary>The trainer's 39 options, in display order.</summary>
 public static class CheatCatalog
 {
     public static readonly IReadOnlyList<CheatDefinition> All = new CheatDefinition[]
@@ -59,7 +59,10 @@ public static class CheatCatalog
         new("time_pass_speed", "Time Pass Speed", "Alt+Num +", 1, DefaultValue: 0.5, Step: 0.1, Min: 0, Max: 50),
 
         new("save_location", "Save Location", "Alt+Num /", 1, CheatKind.Action, DefaultValue: 1, Step: 1, Min: 1, Max: 9, Note: "Value is the slot number."),
-        new("teleport", "Teleport", "Alt+Num *", 1, CheatKind.Action, DefaultValue: 1, Step: 1, Min: 1, Max: 9, Note: "Teleports to the saved slot."),
-        new("undo_teleport", "Undo Teleport", "Alt+Num -", 1, CheatKind.Action),
+        new("teleport", "Teleport", "Alt+Num *", 1, CheatKind.Action, DefaultValue: 1, Step: 1, Min: 1, Max: 9, Note: "Goes to the saved slot. Holds you there until the area has loaded; a few seconds over long distances."),
+        new("undo_teleport", "Undo Teleport", "Alt+Num -", 1, CheatKind.Action,
+            Note: "Goes back to where the last teleport started. Holds you there until the area has loaded."),
+        new("teleport_waypoint", "Teleport to Waypoint", "Ctrl+Num *", 1, CheatKind.Action,
+            Note: "Set a waypoint on the in-game map first. The spot must be inside the yard. Waits above it for the area to load, lands on top, then looks for ground under cover; goes back if the landing is bad. Undo Teleport returns."),
     };
 }

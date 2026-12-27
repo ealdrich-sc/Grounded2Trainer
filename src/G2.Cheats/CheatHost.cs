@@ -8,7 +8,9 @@ public enum CheatStatus
 {
     /// <summary>Game not attached yet.</summary>
     Waiting,
+    /// <summary>Toggle off, or Action idle (Message holds the last action's result, if it reported one).</summary>
     Off,
+    /// <summary>Toggle on, or a multi-step Action still running (<see cref="Cheat.Busy"/>; Message holds its progress).</summary>
     On,
     /// <summary>Not implemented, or what it needs was not found in this game version. See Message.</summary>
     Unavailable,
@@ -96,22 +98,67 @@ public sealed class CheatHost : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>Runs an Action option once.</summary>
+    /// <summary>
+    /// Runs an Action option once. A multi-step action (<see cref="Cheat.Busy"/>) then shows as On with its progress in
+    /// Message until it finishes; triggering it again meanwhile is ignored with an "already in progress" message.
+    /// </summary>
     public void Trigger(string id)
     {
         lock (_gate)
         {
             if (_context == null || !_byId.TryGetValue(id, out var e) || e.Implementation == null) return;
             if (e.Definition.Kind != CheatKind.Action || e.Status is CheatStatus.Unavailable or CheatStatus.Waiting) return;
-            Guard(e, () =>
-            {
-                e.Implementation.Value = e.Value;
-                e.Implementation.Apply();
-                e.Status = CheatStatus.Off;
-                e.Message = null;
-            });
+            TriggerEntry(e);
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>Trigger for one action entry (attached, available). Separate from <see cref="Trigger"/> for tests.</summary>
+    internal static void TriggerEntry(CheatEntry e)
+    {
+        var cheat = e.Implementation!;
+        if (e.Status == CheatStatus.On)
+        {
+            e.Message = "Already in progress" + (cheat.Progress is { } p ? ": " + p : ".");
+            return;
+        }
+        Guard(e, () =>
+        {
+            cheat.Value = e.Value;
+            cheat.ClearProgress();
+            cheat.Apply();
+            AfterActionStep(e);
+        });
+    }
+
+    /// <summary>One worker tick of an entry that is On (toggle enabled or action busy). True when its status or message changed.</summary>
+    internal static bool TickEntry(CheatEntry e)
+    {
+        var before = (e.Status, e.Message);
+        if (e.Definition.Kind == CheatKind.Action)
+            Guard(e, () =>
+            {
+                e.Implementation!.Tick();
+                AfterActionStep(e);
+            });
+        else Guard(e, e.Implementation!.Tick);
+        return (e.Status, e.Message) != before;
+    }
+
+    /// <summary>After Apply/Tick of an action: still busy shows On with its progress; finished shows Off with its last report (null for plain actions).</summary>
+    private static void AfterActionStep(CheatEntry e)
+    {
+        var cheat = e.Implementation!;
+        if (cheat.Busy)
+        {
+            e.Status = CheatStatus.On;
+            e.Message = cheat.Progress ?? "In progress.";
+        }
+        else
+        {
+            e.Status = CheatStatus.Off;
+            e.Message = cheat.Progress;
+        }
     }
 
     /// <summary>Changes an option's number; clamped to the definition's range. Live cheats see it on their next tick.</summary>
@@ -163,12 +210,8 @@ public sealed class CheatHost : IDisposable
                 else
                 {
                     foreach (var e in Entries)
-                    {
-                        if (e.Status != CheatStatus.On) continue;
-                        var before = e.Status;
-                        Guard(e, e.Implementation!.Tick);
-                        changed |= e.Status != before;
-                    }
+                        if (e.Status == CheatStatus.On)
+                            changed |= TickEntry(e);
                 }
             }
             if (changed) Changed?.Invoke();
@@ -220,23 +263,31 @@ public sealed class CheatHost : IDisposable
     private void Detach(bool restore)
     {
         if (_context == null) return;
-        // Disable everything before any Reset: cheats that share a field need the others' state to restore it.
-        if (restore)
-            foreach (var e in Entries)
-                if (e.Status == CheatStatus.On)
-                    try { e.Implementation!.Disable(); } catch { /* best effort on shutdown */ }
-        foreach (var e in Entries)
-        {
-            try { e.Implementation?.Reset(); } catch { /* reset must not block detach */ }
-            e.Status = CheatStatus.Waiting;
-            e.Message = null;
-        }
+        ShutDownEntries(Entries, restore);
         if (restore) _context.Patches.RestoreAll();
         _context.Process.Dispose();
         _context = null;
         ProcessName = null;
         ProcessId = 0;
         StatusText = "Waiting for game";
+    }
+
+    /// <summary>
+    /// Disable (when restoring) then Reset every entry. A busy action is always cancelled through Disable, even when the
+    /// game has exited (restore == false): its cancel hook must cope with unreadable memory.
+    /// </summary>
+    internal static void ShutDownEntries(IEnumerable<CheatEntry> entries, bool restore)
+    {
+        // Disable everything before any Reset: cheats that share a field need the others' state to restore it.
+        foreach (var e in entries)
+            if (e.Status == CheatStatus.On && (restore || e.Definition.Kind == CheatKind.Action))
+                try { e.Implementation!.Disable(); } catch { /* best effort on shutdown */ }
+        foreach (var e in entries)
+        {
+            try { e.Implementation?.Reset(); } catch { /* reset must not block detach */ }
+            e.Status = CheatStatus.Waiting;
+            e.Message = null;
+        }
     }
 
     /// <summary>Switches every cheat off, restores all code patches and releases the game.</summary>

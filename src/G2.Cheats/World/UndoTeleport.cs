@@ -1,19 +1,15 @@
 namespace G2.Cheats.World;
 
-/// <summary>Action: teleports back to where the last teleport started (pressing again goes forward again).</summary>
-public sealed class UndoTeleport : Cheat
+/// <summary>Multi-step Action: goes back to where the last teleport started (pressing again goes forward again) through a guarded
+/// arrival (<see cref="SafeArrival.ToKnownSpot"/>). The undo point changes only on success, so a failed undo can be tried again.</summary>
+public sealed class UndoTeleport : ArrivalCheat
 {
     public override string Id => "undo_teleport";
 
-    public override void Initialize() => PlayerLocation.Resolve(Context);
-
-    public override void Reset() => PlayerLocation.Reset();
-
     public override void Apply()
     {
+        SafeArrival.RefuseWhileActive();
         if (PlayerLocation.UndoPoint is not { } back) throw new InvalidOperationException("Nothing to undo yet.");
-        var here = PlayerLocation.Get(Unreal);
-        PlayerLocation.Set(Unreal, back);
-        PlayerLocation.UndoPoint = here;
+        GoToKnownSpot(back, "Undo Teleport", "the previous location", "Returned to the previous location.");
     }
 }

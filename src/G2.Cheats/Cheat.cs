@@ -48,12 +48,36 @@ public abstract class Cheat
     /// <summary>Toggle switched on. Apply patches or capture original values here.</summary>
     public virtual void Enable() { }
 
-    /// <summary>Toggle switched off. Must undo everything Enable and Tick changed that would otherwise persist.</summary>
+    /// <summary>
+    /// Toggle switched off. Must undo everything Enable and Tick changed that would otherwise persist.
+    /// For an Action that is <see cref="Busy"/> this is the cancel hook (trainer closing, game exited, Tick or Apply threw):
+    /// restore what the action changed, without assuming the game is still readable.
+    /// </summary>
     public virtual void Disable() { }
 
-    /// <summary>Called about every 50 ms while the toggle is on. Keep it cheap; the player may be absent (menus, loading).</summary>
+    /// <summary>
+    /// Called about every 50 ms while the toggle is on, or while an Action is <see cref="Busy"/>.
+    /// Keep it cheap; the player may be absent (menus, loading). Throwing ends a busy action as an error.
+    /// </summary>
     public virtual void Tick() { }
 
     /// <summary>For Action-kind options: the APPLY button or hotkey was pressed.</summary>
     public virtual void Apply() { }
+
+    /// <summary>
+    /// Multi-step Actions: return true after <see cref="Apply"/> to keep receiving <see cref="Tick"/> about every 50 ms
+    /// until it returns false. While busy, a second APPLY is ignored ("already in progress"). Plain actions keep the default.
+    /// </summary>
+    public virtual bool Busy => false;
+
+    /// <summary>Last text passed to <see cref="Report"/> since the action was started; shown as the option's message.</summary>
+    internal string? Progress { get; private set; }
+
+    internal void ClearProgress() => Progress = null;
+
+    /// <summary>
+    /// Publishes a progress or result line for an Action (e.g. "Holding above the waypoint..."). The host shows it as the
+    /// option's message while the action is busy and keeps the last one as its result when it finishes. Errors are thrown instead.
+    /// </summary>
+    protected void Report(string? message) => Progress = message;
 }

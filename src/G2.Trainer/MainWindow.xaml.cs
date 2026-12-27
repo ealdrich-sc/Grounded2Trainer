@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<Hotkey, RowViewModel> _hotkeys = new();
     private readonly HashSet<int> _hotkeyVks = new();
     private readonly HashSet<int> _held = new();
+    /// <summary>Last (status, message) seen per action row by <see cref="ReportActionProgress"/>; UI thread only.</summary>
+    private readonly Dictionary<RowViewModel, (CheatStatus Status, string? Message)> _actionState = new();
     private readonly KeyboardHook? _hook;
     private readonly object _queueLock = new();
     private Task _hostQueue = Task.CompletedTask;
@@ -103,7 +105,11 @@ public partial class MainWindow : Window
 
     private void Refresh()
     {
-        foreach (var row in _rows) row.Refresh();
+        foreach (var row in _rows)
+        {
+            if (row.IsAction) ReportActionProgress(row);
+            row.Refresh();
+        }
 
         bool attached = _host.IsAttached;
         string status = _host.StatusText;
@@ -121,6 +127,24 @@ public partial class MainWindow : Window
             SummaryText.Text = $"{on} on\n{available} of {_rows.Count} available" + (errors > 0 ? $"\n{errors} with errors" : "");
         }
         else SummaryText.Text = $"{_rows.Count} options\nStart the game to use them";
+    }
+
+    /// <summary>
+    /// Multi-step actions (e.g. Teleport to Waypoint) keep running on the host after APPLY returns: show their progress in the
+    /// footer while they run (status On) and their result or error when they finish. Called before the row takes the new state.
+    /// </summary>
+    private void ReportActionProgress(RowViewModel row)
+    {
+        var entry = row.Entry;
+        var (was, wasMessage) = _actionState.TryGetValue(row, out var s) ? s : (row.Status, null);
+        var (status, message) = (entry.Status, entry.Message);
+        _actionState[row] = (status, message);
+        if (status == was && message == wasMessage) return;
+        if (status == CheatStatus.On && message != null) ShowMessage($"{row.Name}: {message}", error: false);
+        else if (was == CheatStatus.On && status == CheatStatus.Off)
+            Feedback(Sound.Action, $"{row.Name}: {message ?? "done."}");
+        else if (was == CheatStatus.On && status == CheatStatus.Error)
+            Feedback(Sound.Fail, $"{row.Name} failed: {message}", error: true);
     }
 
     /// <summary>
@@ -179,6 +203,9 @@ public partial class MainWindow : Window
             {
                 _host.Trigger(def.Id);
                 if (entry.Status == CheatStatus.Error) Feedback(Sound.Fail, $"{def.Name} failed: {entry.Message}", error: true);
+                // Multi-step action still running (or already running): progress and result follow from Refresh.
+                else if (entry.Status == CheatStatus.On) Feedback(Sound.Action, $"{def.Name}: {entry.Message}");
+                else if (entry.Message != null) Feedback(Sound.Action, $"{def.Name}: {entry.Message}");
                 else Feedback(Sound.Action, $"{def.Name} applied" + (def.DefaultValue != null ? $" ({RowViewModel.Format(entry.Value)})." : "."));
             }
             else

@@ -99,6 +99,23 @@ public sealed class ObjectArray
         return result;
     }
 
+    /// <summary>The object pointer stored in table slot <paramref name="index"/> (0 when out of range or unreadable).</summary>
+    public ulong ObjectAt(int index)
+    {
+        if (index < 0 || index >= Count) return 0;
+        ulong chunk = _memory.ReadPtr(_memory.ReadPtr(Address) + (ulong)(index / ChunkElements) * 8);
+        if (!Mem.IsUserPtr(chunk)) return 0;
+        ulong obj = _memory.ReadPtr(chunk + (ulong)((index % ChunkElements) * ItemSize + ItemObjectOffset));
+        return Mem.IsUserPtr(obj) ? obj : 0;
+    }
+
+    /// <summary>The live object in slot <paramref name="index"/>, verified by its own InternalIndex; 0 otherwise.</summary>
+    public ulong Resolve(int index)
+    {
+        ulong obj = ObjectAt(index);
+        return obj != 0 && ReadHeader(obj) is { } h && h.Index == index ? obj : 0;
+    }
+
     public ObjectHeader? ReadHeader(ulong obj)
     {
         Span<byte> header = stackalloc byte[HeaderSize];

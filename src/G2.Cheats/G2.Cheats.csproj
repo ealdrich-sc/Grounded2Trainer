@@ -5,6 +5,12 @@
     <ProjectReference Include="..\G2.Unreal\G2.Unreal.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="G2.Tests" />
+    <InternalsVisibleTo Include="G2.Dump" />
+    <InternalsVisibleTo Include="G2.SelfTest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
