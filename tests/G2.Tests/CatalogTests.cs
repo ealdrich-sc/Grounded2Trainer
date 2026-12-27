@@ -19,9 +19,9 @@ public class CatalogTests
     }
 
     [Fact]
-    public void CatalogHasThirtyEightUniqueIds()
+    public void CatalogHasThirtyNineUniqueIds()
     {
-        Assert.Equal(38, CheatCatalog.All.Count);
-        Assert.Equal(38, CheatCatalog.All.Select(d => d.Id).Distinct().Count());
+        Assert.Equal(39, CheatCatalog.All.Count);
+        Assert.Equal(39, CheatCatalog.All.Select(d => d.Id).Distinct().Count());
     }
 }

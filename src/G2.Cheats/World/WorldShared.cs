@@ -108,6 +108,80 @@ internal static class DayClock
 }
 
 /// <summary>
+/// The one owner of a bool "takes fall damage" flag that several options hold off at the same time (each holder is a bit).
+/// The first hold on a pawn records the original; the flag comes back only when the last holder releases, only if the
+/// original was true and the flag still reads false (nobody else, e.g. the game, wrote it back meanwhile).
+/// Pure logic over read/write delegates so it can be tested; the game binding is <see cref="FallDamage"/>.
+/// </summary>
+internal sealed class FallDamageOwner
+{
+    private ulong _pawn;
+    private bool _original;
+    private int _holders;
+
+    /// <summary>Holders currently registered (for tests and diagnostics).</summary>
+    public int Holders => _holders;
+
+    /// <summary>Adds <paramref name="who"/> as a holder on <paramref name="pawn"/> and clears the flag when it reads true.
+    /// A different pawn than the one held (respawn, level load) starts over: its original is recorded, old holders dropped.</summary>
+    public void Hold(ulong pawn, int who, Func<bool> read, Action<bool> write)
+    {
+        if (pawn != _pawn)
+        {
+            _pawn = pawn;
+            _original = read();
+            _holders = 0;
+        }
+        _holders |= who;
+        if (read()) write(false);
+    }
+
+    /// <summary>Removes <paramref name="who"/>; the last holder to leave puts the original back (see the class summary).
+    /// Ignored for another pawn or when <paramref name="who"/> is not holding.</summary>
+    public void Release(ulong pawn, int who, Func<bool> read, Action<bool> write)
+    {
+        if (pawn == 0 || pawn != _pawn || (_holders & who) == 0) return;
+        _holders &= ~who;
+        if (_holders != 0) return;
+        bool restore = _original && !read();
+        _pawn = 0; // the next hold re-captures, as the No Fall Damage option always did when switched on again
+        if (restore) write(true);
+    }
+
+    /// <summary>Drops <paramref name="who"/> without touching the game; once no holder is left, forgets the pawn and original.</summary>
+    public void Forget(int who)
+    {
+        _holders &= ~who;
+        if (_holders != 0) return;
+        _pawn = 0;
+        _original = false;
+    }
+}
+
+/// <summary>
+/// SurvivalCharacter.bTakeFallDamage, shared by no_fall_damage and the waypoint arrival through one <see cref="FallDamageOwner"/>,
+/// so switching No Fall Damage on or off during an arrival neither captures the arrival's false as the original nor turns
+/// fall damage back on mid-drop.
+/// </summary>
+internal static class FallDamage
+{
+    public const int NoFallDamage = 1, Arrival = 2;
+    private static readonly FallDamageOwner Owner = new();
+
+    public static void Hold(UnrealEngine u, ulong pawn, int who) => Owner.Hold(pawn, who, () => Read(u, pawn), v => Write(u, pawn, v));
+
+    public static void Release(UnrealEngine u, ulong pawn, int who) => Owner.Release(pawn, who, () => Read(u, pawn), v => Write(u, pawn, v));
+
+    /// <summary>Called from each holder's Cheat.Reset (game exited / before attach), like <see cref="DayClock.Reset"/>:
+    /// drops that holder and forgets the pawn and original once none is left. Idempotent; touches no game memory.</summary>
+    public static void Forget(int who) => Owner.Forget(who);
+
+    private static bool Read(UnrealEngine u, ulong pawn) => u.ReadBool(pawn, "SurvivalCharacter", "bTakeFallDamage");
+
+    private static void Write(UnrealEngine u, ulong pawn, bool value) => u.WriteBool(pawn, "SurvivalCharacter", "bTakeFallDamage", value);
+}
+
+/// <summary>
 /// Player position for save_location / teleport / undo_teleport. Slots live in trainer memory only.
 /// Position = the root (capsule) component: RelativeLocation (the root has no parent, so it is the world
 /// location) plus the unreflected ComponentToWorld translation, whose offset is read from the code of
@@ -195,15 +269,20 @@ internal static class PlayerLocation
         return VerifiedWorldTranslation(u, root);
     }
 
-    public static void Set(UnrealEngine u, Vec3 target)
+    /// <summary>Moves the capsule centre to <paramref name="target"/> plus <see cref="ArrivalLift"/> and clears the velocity, only
+    /// when the local pawn is still <paramref name="expectedPawn"/>; checked on the same read the root is resolved from, so nothing
+    /// is written to a pawn that replaced it. Returns the position written.</summary>
+    public static Vec3 Set(UnrealEngine u, ulong expectedPawn, Vec3 target)
     {
         ulong root = Root(u, out ulong pawn);
+        if (pawn != expectedPawn) throw new InvalidOperationException("The player changed or disappeared.");
         VerifiedWorldTranslation(u, root);
         var v = target with { Z = target.Z + ArrivalLift };
         u.Write(root, "SceneComponent", "RelativeLocation", v);
         u.Memory.Write(root + (ulong)_worldTranslation, v);
         ulong cmc = WorldChain.Movement(u, pawn);
         if (cmc != 0) u.Write(cmc, "MovementComponent", "Velocity", default(Vec3)); // no carried fall speed
+        return v;
     }
 
     public static int Slot(double value) => (int)Math.Clamp(Math.Round(value), 1, 9);

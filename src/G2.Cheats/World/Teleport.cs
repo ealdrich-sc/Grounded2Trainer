@@ -1,21 +1,16 @@
 namespace G2.Cheats.World;
 
-/// <summary>Action: writes slot Value into the root component's RelativeLocation and ComponentToWorld translation.</summary>
-public sealed class Teleport : Cheat
+/// <summary>Multi-step Action: goes to the position saved in slot Value through a guarded arrival (<see cref="SafeArrival.ToKnownSpot"/>).</summary>
+public sealed class Teleport : ArrivalCheat
 {
     public override string Id => "teleport";
 
-    public override void Initialize() => PlayerLocation.Resolve(Context);
-
-    public override void Reset() => PlayerLocation.Reset();
-
     public override void Apply()
     {
+        SafeArrival.RefuseWhileActive();
         int slot = PlayerLocation.Slot(Value);
         if (!PlayerLocation.Slots.TryGetValue(slot, out var target))
             throw new InvalidOperationException($"Location slot {slot} is empty; use Save Location first.");
-        var start = PlayerLocation.Get(Unreal);
-        PlayerLocation.Set(Unreal, target);
-        PlayerLocation.UndoPoint = start;
+        GoToKnownSpot(target, "Teleport", $"slot {slot}", $"Teleported to slot {slot}.");
     }
 }

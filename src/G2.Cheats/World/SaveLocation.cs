@@ -9,5 +9,9 @@ public sealed class SaveLocation : Cheat
 
     public override void Reset() => PlayerLocation.Reset();
 
-    public override void Apply() => PlayerLocation.Slots[PlayerLocation.Slot(Value)] = PlayerLocation.Get(Unreal);
+    public override void Apply()
+    {
+        SafeArrival.RefuseWhileActive();
+        PlayerLocation.Slots[PlayerLocation.Slot(Value)] = PlayerLocation.Get(Unreal);
+    }
 }

@@ -1,8 +1,8 @@
 # Grounded2Trainer
 
-A trainer for Grounded 2 with 38 options and numpad hotkeys. It runs as a separate program that reads and writes the game's memory; nothing is installed into the game.
+A trainer for Grounded 2 with 39 options and numpad hotkeys. It runs as a separate program that reads and writes the game's memory; nothing is installed into the game.
 
-![The trainer window attached to the game, showing all 38 options](docs/screenshot.png)
+![The trainer window attached to the game, showing its options](docs/screenshot.png)
 
 Built and tested against the Xbox / Game Pass build (`Grounded2-WinGDK-Shipping.exe`, version 0.323.5807.0). It also looks for the Steam executables, but that build is untested.
 
@@ -39,6 +39,45 @@ Number boxes take effect immediately on a running option. Press Enter to commit 
 ### The HUD can lag
 
 The trainer changes values from outside the game, so the game does not know to redraw. Bars and counters catch up the next time the game itself updates that value. If the game is paused, nothing appears to change until you unpause.
+
+### Teleport and Undo Teleport
+
+Both hold you at the destination until the area has loaded, let go, and finish once you are standing on its floor. That takes about two seconds nearby and can take several over a long distance. If you fall more than 5 m below the spot, the ground had not loaded yet: you are put back and held again. If there is still no floor after about 18 seconds, you are taken back to where you started and the reason is shown. Fall damage is off meanwhile. Save a location while standing on the ground (or swimming), not in mid-air. Only one teleport runs at a time; the others and Save Location are refused until it has finished.
+
+### Teleport to a map waypoint
+
+1. Open the map, put the crosshair on the spot and choose **Set Waypoint**. A waypoint placed with the spyglass works too.
+2. Close the map and press **Ctrl+Num \*** (or APPLY on Teleport to Waypoint).
+
+The game's height map, which the trainer uses to know where to put you, records the top surface seen from above: tree canopies, the house and fences, not the ground below them. The arrival therefore has two stages:
+
+1. **Land on top.** The area around a far waypoint is not loaded until you get there, so you are first held in the air above the top surface while it loads, then let go. If the top turns out to have no collision (foliage), you fall through it to whatever is solid below. If you fall below all ground because it has not loaded yet, you are held again and dropped once more.
+2. **Look for ground underneath.** If you landed more than 15 m above the lowest mapped height nearby, the trainer works its way down: it puts you just below what you are standing on, lets you fall onto the next thing, and repeats that until you are near ground level. It always works from the top, because there can be walkable floors hidden under the real ground. If it finds no way further down, it puts you back on the last thing you stood on, so you may stop on something above the ground, such as a branch or a roof.
+
+The result is one of these:
+
+| Message | Meaning |
+|---|---|
+| Arrived at waypoint (floor ... the lowest mapped height nearby) | You are near ground level: within 15 m of the lowest mapped height nearby. "... layers below the top" is how many things were passed on the way down |
+| ... (nothing solid found underneath) | There is only empty space below, so this is most likely the ground itself, on high terrain |
+| ... (on top of something; no way down through it found) | You were put back on the last thing you stood on |
+| ... (on something above ground level; budget/depth limit reached) | The search stopped after about 35 seconds or 6 layers |
+| ..., 4 m from the spot (slid off something) | Added when you ended up more than 2 m away, usually by sliding off a branch or a steep surface during the fall |
+| Arrived at waypoint (in water) or (in water under cover) | You landed in water |
+
+If no safe landing is found (stuck inside geometry, a floor too steep to stand on, or nothing to land on within about 75 seconds), you are taken back to where you started and the reason is shown; the way back is held and landed the same way, in case the start area has unloaded meanwhile. If the game is paused or the map is still open, nothing moves and the option gives up after a few seconds: close the map, unpause and try again. Fall damage is off during the arrival and the way back and comes back afterwards (it stays off if No Fall Damage is on). **Undo Teleport** returns you to the start after a successful landing. Teleport, Undo Teleport and Save Location are refused while the arrival is in progress.
+
+Limits:
+
+- The spot must be inside the mapped yard. A waypoint outside it is refused before you are moved.
+- Under giant objects there is no single "ground", only layers: roots, stones, terrain under the roots. The trainer stops at the first surface you can stand on within 15 m of the lowest mapped height nearby. That can still be on top of an object, or below one.
+- You may end up some metres from the spot (up to 50 m is accepted), and a search under tall cover takes a while: 17.6 seconds and five layers in the case measured.
+- On terrain more than 15 m above the lowest mapped height nearby, the trainer also looks below you, although you already stand on the ground.
+- Under cover you may end up in an enclosed space, such as inside a building or a hollow object, or in a cave below high ground. **Undo Teleport** gets you out.
+- You cannot choose a level: caves and labs cannot be targeted on purpose.
+- Single-player or as the host.
+- Refused while mounted or seated.
+- Progress and the result are shown in the trainer footer. Pressing the hotkey again while it is running only reports that it is already in progress.
 
 ## Options
 
@@ -92,8 +131,9 @@ The trainer changes values from outside the game, so the game does not know to r
 | Alt+Num . | Freeze Daytime | May stop sleeping from passing time |
 | Alt+Num + | Time Pass Speed | Default 0.5 |
 | Alt+Num / | Save Location (APPLY) | The number is the slot, 1 to 9. Slots are forgotten when the trainer closes |
-| Alt+Num * | Teleport (APPLY) | Goes to the slot in the number box. Refused while mounted or seated |
-| Alt+Num - | Undo Teleport (APPLY) | Returns to where the last teleport started |
+| Alt+Num * | Teleport (APPLY) | Goes to the slot in the number box. Refused while mounted or seated. See [Teleport and Undo Teleport](#teleport-and-undo-teleport) |
+| Alt+Num - | Undo Teleport (APPLY) | Returns to where the last teleport started. May take a few seconds over a long distance |
+| Ctrl+Num * | Teleport to Waypoint (APPLY) | Goes to the waypoint set on the game's map. See [Teleport to a map waypoint](#teleport-to-a-map-waypoint) |
 
 ## What persists
 
@@ -103,7 +143,7 @@ The trainer changes values from outside the game, so the game does not know to r
 
 ## Status
 
-Every option has been run against the live game with the self-test below: each one makes its intended change in memory and puts it back. Infinite Food, Infinite Water, Edit Max Stamina, Edit Max Carry Capacity and Teleport were also seen taking effect in the running game. Options that only matter when something happens (taking a hit, killing, crafting, building, falling, jumping in mid-air) have not all been confirmed in play.
+Every option except the teleports has been run against the live game with the self-test below: each one makes its intended change in memory and puts it back. Teleport to Waypoint is confirmed live on open ground (a 474 m hop, landed in 4.3 seconds) and under one tall tree (down through five layers onto the roots, 17.6 seconds, 4 m from the spot); it was also used from the trainer window with the Ctrl+Num * hotkey. Not tried: other kinds of cover such as buildings, landing in water, a far hop that is also under cover, open hillsides (where it may search below good ground), and dying mid-teleport. Teleport and Undo Teleport, which wait for the ground to load, are confirmed live too (one and two runs); Undo returned exactly to the start. Infinite Food, Infinite Water, Edit Max Stamina, Edit Max Carry Capacity and Teleport were also seen taking effect in the running game. Options that only matter when something happens (taking a hit, killing, crafting, building, falling, jumping in mid-air) have not all been confirmed in play.
 
 Game updates can change the layout the trainer relies on. Properties are looked up by name at attach time, so most options should survive an update; an option that cannot find what it needs shows as unavailable instead of writing blindly.
 
@@ -129,6 +169,8 @@ dotnet run --project tools/G2.Dump -c Release -- dump
 
 writes every class, property, function and enum to `dump\`, plus a memory image of the game module (the Xbox build's executable cannot be read from disk). Other commands: `player`, `instances <Class>`, `obj <address> [filter]`, `struct <address> <Struct>`, `hex <address> <length>`, `disasm <rva> [count]`, `xref <rva>`, `scan "<pattern>"`, `init-check`.
 
+For Teleport to Waypoint, `waypoint` lists the map markers the game holds, who owns each one as far as the trainer can tell, the waypoint the option would use, and the top surface and ground reference (the lowest mapped height nearby) there. `elevation [x y]` describes the level's height grid, including how many nodes have no data, and gives the same two heights at `x y`, or at the player together with the player's capsule and floor, including which object that floor belongs to.
+
 ### Self-test
 
 Close the trainer window first, and make sure the game is running unpaused in a save.
@@ -138,5 +180,19 @@ dotnet run --project tools/G2.SelfTest -c Release
 ```
 
 It switches each option on and off and reports which values changed and whether they were restored, in `dist\selftest.txt`. Currencies and item counts are written back to their original values afterwards. Pass option ids to test only those, `--allow-paused` to check writes and restores on a paused game, or `--teleport-trace --up` to follow the player through a teleport.
+
+To put the player at an exact position, for example after ending up under the terrain, pass the capsule centre (what `G2.Dump elevation` prints for the player). It uses Teleport, stays there, and writes the same kind of trace as below to `dist\goto-trace.txt`:
+
+```powershell
+dotnet run --project tools/G2.SelfTest -c Release -- --goto -31878.0 36623.1 -374.6
+```
+
+Teleport to Waypoint is skipped in that run, even when named, because it really moves the player and takes seconds. Test it on its own with a waypoint set on the map:
+
+```powershell
+dotnet run --project tools/G2.SelfTest -c Release -- --waypoint-trace
+```
+
+This prints the waypoint, the top surface and the ground reference the option will use, triggers it, and records the player's position, movement mode, floor and fall-damage flag every 50 ms until it has finished, with each progress message. A summary gives the final distance from the waypoint, the height above the ground reference, the stage reached, the number of fall-throughs, how many layers down it went under cover, the time taken and the result. After a successful landing it uses Undo Teleport to go back to the start, waits for it to finish and prints the floor it landed on; pass `--stay` to stay at the waypoint. Add `--at x y` (for example `--waypoint-trace --at -31500 36900`) to go to that position instead of the map waypoint; no waypoint is needed then. The output is also written to `dist\waypoint-trace.txt`.
 
 The pass/fail line per option can be wrong on a live game, because values the game changes by itself are sometimes counted as "not restored". Read the per-value lines for the option's own target.
